@@ -55,6 +55,8 @@ android {
         targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
+        applicationIdSuffix ".verify"
+        versionNameSuffix "-webdav-verify"
     }
 
     signingConfigs {
@@ -70,6 +72,7 @@ android {
         release {
             // signingConfig signingConfigs.debug
             signingConfig signingConfigs.release
+            // Verification build only: separate from the production package.
 
         }
     }

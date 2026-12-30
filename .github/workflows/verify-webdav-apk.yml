@@ -1,0 +1,52 @@
+name: Verify WebDAV APK
+
+on:
+  push:
+    branches: [verify/webdav-apk]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Read Flutter version
+        id: flutter_version
+        run: echo "version=$(tr -d '[:space:]' < .github/flutter-version)" >> $GITHUB_OUTPUT
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ steps.flutter_version.outputs.version }}
+          cache: true
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+          cache: gradle
+      - name: Create temporary signing key
+        run: |
+          keytool -genkeypair -v -keystore verify.keystore -alias verify -keyalg RSA -keysize 2048 -validity 3650 -storepass verifypass -keypass verifypass -dname "CN=AnxReader WebDAV Verify"
+          cat > android/key.properties <<EOF
+          storePassword=verifypass
+          keyPassword=verifypass
+          keyAlias=verify
+          storeFile=../../verify.keystore
+          EOF
+      - name: Get dependencies
+        run: flutter pub get
+      - name: Generate localization
+        run: flutter gen-l10n
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+      - name: Build APK (release AOT)
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: webdav-fix-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
