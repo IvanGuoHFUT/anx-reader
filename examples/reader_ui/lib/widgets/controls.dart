@@ -3,6 +3,7 @@ import 'package:flutter/gestures.dart'
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
+
 import 'line_icon.dart';
 import 'number.dart';
 
@@ -43,6 +44,7 @@ class _AnxPressState extends State<AnxPress>
   AnimationController? _pressure;
 
   void _press() {
+    if (!mounted) return;
     if (_pressure == null) {
       setState(() => _pressure = AnimationController.unbounded(vsync: this));
     }
@@ -57,7 +59,8 @@ class _AnxPressState extends State<AnxPress>
   void _release({bool cancel = false}) {
     if (!down) return;
     down = false;
-    final controller = _pressure!;
+    final controller = _pressure;
+    if (controller == null || !mounted) return;
     // A quick tap can begin and end between two vsyncs. Keep that tap visible,
     // but never synthesize a pulse if the enclosing scroll view won the drag.
     final start = cancel ? controller.value : controller.value.clamp(.58, 1.0);
@@ -89,7 +92,9 @@ class _AnxPressState extends State<AnxPress>
   }
 
   void light(PointerEvent event) {
-    final size = context.size!;
+    if (!mounted) return;
+    final size = context.size;
+    if (size == null || size.isEmpty) return;
     setState(
       () => point = Offset(
         (event.localPosition.dx / size.width * 2 - 1).clamp(-1, 1),
@@ -425,9 +430,8 @@ class _SwitchTrackState extends State<_SwitchTrack> {
     // The thumb travels only 18.4 logical pixels. The default touch slop
     // would consume nearly the entire drag before showing any movement.
     return MediaQuery(
-      data: MediaQuery.of(
-        context,
-      ).copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 6)),
+      data: MediaQuery.of(context)
+          .copyWith(gestureSettings: const DeviceGestureSettings(touchSlop: 6)),
       child: track,
     );
   }

@@ -10,24 +10,27 @@ void showUnsupportedWebviewDialog(int version) {
   showReaderDialog(
     builder: (context) {
       return ReaderDialog(
-        title: const Center(
-          child: Icon(Icons.warning_rounded),
-        ),
+        title: const Center(child: Icon(Icons.warning_rounded)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Text(L10n.of(context).webviewUnsupportedVersion,
-                style: Theme.of(context).textTheme.titleMedium),
-            Text(L10n.of(context)
-                .webviewUnsupportedMessage(minWebviewVersion, version)),
+            Text(
+              L10n.of(context).webviewUnsupportedVersion,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            Text(
+              L10n.of(context)
+                  .webviewUnsupportedMessage(minWebviewVersion, version),
+            ),
           ],
         ),
         actions: [
           TextButton(
-              onPressed: () {
-                Navigator.pop(context);
-              },
-              child: Text(L10n.of(context).webviewCancel)),
+            onPressed: () {
+              Navigator.pop(context);
+            },
+            child: Text(L10n.of(context).webviewCancel),
+          ),
         ],
       );
     },
@@ -61,7 +64,11 @@ void webviewConsoleMessage(
 ) {
   const ignoreMsg = [
     'An iframe which has both allow-scripts and allow-same-origin for its sandbox attribute can escape its sandboxing',
-    'JavaScript execution returned a result of an unsupported type'
+    'JavaScript execution returned a result of an unsupported type',
+    // Foliate's paginated page snapshots intentionally load markup into an
+    // iframe without allow-scripts (page-curl.js). Chromium reports the blocked
+    // inline/event script as an error even though this is expected and harmless.
+    'Blocked script execution in',
   ];
   // Chromium appends a trailing period; match by substring so harmless WebView noise stays out of logs.
   if (ignoreMsg.any((m) => consoleMessage.message.contains(m))) {
