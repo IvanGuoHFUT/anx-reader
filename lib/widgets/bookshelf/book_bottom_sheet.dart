@@ -15,6 +15,7 @@ import 'package:anx_reader/service/book.dart';
 import 'package:anx_reader/service/convert_to_epub/txt/convert_from_txt.dart';
 import 'package:anx_reader/service/md5_service.dart';
 import 'package:anx_reader/utils/get_path/get_base_path.dart';
+import 'package:anx_reader/utils/log/common.dart';
 import 'package:anx_reader/utils/share_file.dart';
 import 'package:anx_reader/utils/toast/common.dart';
 import 'package:anx_reader/widgets/bookshelf/book_cover.dart';
@@ -27,7 +28,9 @@ import 'package:path/path.dart' as p;
 
 /// Keep the shelf interactive: a dragged book must still reach another folder.
 PersistentBottomSheetController showBookDragActions(
-    BuildContext context, Book book) {
+  BuildContext context,
+  Book book,
+) {
   final theme = ui.AnxTheme.of(context);
   // Scaffold strips bottom padding from persistent sheets. Read the inset
   // from its parent so actions clear the home indicator.
@@ -51,10 +54,7 @@ PersistentBottomSheetController showBookDragActions(
 }
 
 class BookBottomSheet extends ConsumerWidget {
-  const BookBottomSheet({
-    super.key,
-    required this.book,
-  });
+  const BookBottomSheet({super.key, required this.book});
 
   final Book book;
 
@@ -63,33 +63,39 @@ class BookBottomSheet extends ConsumerWidget {
     Future<void> handleDelete(BuildContext context) async {
       final list = ref.read(bookListProvider.notifier);
       Navigator.pop(context);
-      await bookDao.updateBook(Book(
-        id: book.id,
-        title: book.title,
-        coverPath: book.coverPath,
-        filePath: book.filePath,
-        lastReadPosition: book.lastReadPosition,
-        readingPercentage: book.readingPercentage,
-        author: book.author,
-        isDeleted: true,
-        description: book.description,
-        rating: book.rating,
-        md5: book.md5,
-        createTime: book.createTime,
-        updateTime: DateTime.now(),
-      ));
+      await bookDao.updateBook(
+        Book(
+          id: book.id,
+          title: book.title,
+          coverPath: book.coverPath,
+          filePath: book.filePath,
+          lastReadPosition: book.lastReadPosition,
+          readingPercentage: book.readingPercentage,
+          author: book.author,
+          isDeleted: true,
+          description: book.description,
+          rating: book.rating,
+          md5: book.md5,
+          createTime: book.createTime,
+          updateTime: DateTime.now(),
+        ),
+      );
       list.refresh();
-      File(book.fileFullPath).delete();
-      File(book.coverFullPath).delete();
+      try {
+        final bookFile = File(book.fileFullPath);
+        if (await bookFile.exists()) await bookFile.delete();
+        final coverFile = File(book.coverFullPath);
+        if (await coverFile.exists()) await coverFile.delete();
+      } catch (e) {
+        AnxLog.warning('Could not remove deleted book files: $e');
+      }
     }
 
     void handleDetail(BuildContext context) {
       Navigator.pop(context);
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (context) => BookDetail(book: book),
-        ),
+        MaterialPageRoute(builder: (context) => BookDetail(book: book)),
       );
     }
 
@@ -110,22 +116,30 @@ class BookBottomSheet extends ConsumerWidget {
                 Text(L10n.of(context).bookSyncStatusReleaseSpaceDialogContent),
                 Row(
                   children: [
-                    StatefulBuilder(builder: (context, setState) {
-                      return Checkbox(
-                          value: !Prefs()
-                              .shouldShowHint(HintKey.releaseLocalSpace),
+                    StatefulBuilder(
+                      builder: (context, setState) {
+                        return Checkbox(
+                          value: !Prefs().shouldShowHint(
+                            HintKey.releaseLocalSpace,
+                          ),
                           onChanged: (value) {
                             value = !(value ?? false);
-                            Prefs()
-                                .setShowHint(HintKey.releaseLocalSpace, value);
+                            Prefs().setShowHint(
+                              HintKey.releaseLocalSpace,
+                              value,
+                            );
                             setState(() {});
-                          });
-                    }),
+                          },
+                        );
+                      },
+                    ),
                     Expanded(
-                        child: Text(
-                            L10n.of(context).bookSyncStatusDoNotShowAgain)),
+                      child: Text(
+                        L10n.of(context).bookSyncStatusDoNotShowAgain,
+                      ),
+                    ),
                   ],
-                )
+                ),
               ],
             ),
             actions: [
@@ -180,11 +194,14 @@ class BookBottomSheet extends ConsumerWidget {
 
       if (result == null || !context.mounted) return;
       PlatformFile newFile = result.files.first;
-      String extension =
-          p.extension(newFile.name).replaceAll('.', '').toLowerCase();
+      String extension = p
+          .extension(newFile.name)
+          .replaceAll('.', '')
+          .toLowerCase();
       if (!allowBookExtensions.contains(extension)) {
         AnxToast.show(
-            L10n.of(context).bookBottomSheetUnsupportedFileFormat(extension));
+          L10n.of(context).bookBottomSheetUnsupportedFileFormat(extension),
+        );
         return;
       }
 
@@ -205,10 +222,14 @@ class BookBottomSheet extends ConsumerWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(L10n.of(context)
-                  .bookBottomSheetOriginalFileSize(formatSize(oldSize))),
-              Text(L10n.of(context)
-                  .bookBottomSheetNewFileSize(formatSize(newSize))),
+              Text(
+                L10n.of(context)
+                    .bookBottomSheetOriginalFileSize(formatSize(oldSize)),
+              ),
+              Text(
+                L10n.of(context)
+                    .bookBottomSheetNewFileSize(formatSize(newSize)),
+              ),
               const SizedBox(height: 10),
               Text(
                 L10n.of(context).bookBottomSheetReplaceWarning,
@@ -264,11 +285,13 @@ class BookBottomSheet extends ConsumerWidget {
         String? newMd5 = await MD5Service.calculateFileMd5(newDestPath);
 
         // Update DB
-        await bookDao.updateBook(book.copyWith(
-          filePath: newRelativePath,
-          md5: newMd5,
-          updateTime: DateTime.now(),
-        ));
+        await bookDao.updateBook(
+          book.copyWith(
+            filePath: newRelativePath,
+            md5: newMd5,
+            updateTime: DateTime.now(),
+          ),
+        );
 
         // Delete old file if path is different
         if (book.fileFullPath != newDestPath) {
@@ -294,7 +317,8 @@ class BookBottomSheet extends ConsumerWidget {
       } catch (e) {
         if (!context.mounted) return;
         AnxToast.show(
-            L10n.of(context).bookBottomSheetReplaceFailed(e.toString()));
+          L10n.of(context).bookBottomSheetReplaceFailed(e.toString()),
+        );
       }
     }
 
@@ -303,47 +327,66 @@ class BookBottomSheet extends ConsumerWidget {
     return Row(
       children: [
         BookCover(
-            book: book,
-            width: 44,
-            height: 64,
-            radius: theme.corners(8).topLeft.x),
+          book: book,
+          width: 44,
+          height: 64,
+          radius: theme.corners(8).topLeft.x,
+        ),
         const SizedBox(width: 12),
         Expanded(
-            child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(book.title,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                book.title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    color: theme.text,
-                    fontSize: 16,
-                    fontWeight: FontWeight.w600)),
-            if (book.author.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(book.author,
+                  color: theme.text,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              if (book.author.isNotEmpty) ...[
+                const SizedBox(height: 4),
+                Text(
+                  book.author,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: theme.secondary, fontSize: 13)),
+                  style: TextStyle(color: theme.secondary, fontSize: 13),
+                ),
+              ],
             ],
-          ],
-        )),
+          ),
+        ),
         const SizedBox(width: 6),
         _DeleteBookAction(onConfirm: () => handleDelete(context)),
         ui.AnxContextMenu(
           label: l10n.more,
           closeLabel: MaterialLocalizations.of(context).closeButtonTooltip,
           anchorBuilder: (context, open) => _BookAction(
-              label: l10n.more, glyph: ui.AnxGlyph.more, onTap: open),
+            label: l10n.more,
+            glyph: ui.AnxGlyph.more,
+            onTap: open,
+          ),
           items: [
             ui.AnxMenuItem(l10n.shareFile, ui.AnxGlyph.share, handleShare),
-            ui.AnxMenuItem(l10n.bookBottomSheetReplaceFile, ui.AnxGlyph.refresh,
-                () => handleReplace(context)),
-            ui.AnxMenuItem(l10n.bookSyncStatusReleaseSpace, ui.AnxGlyph.cloudUp,
-                () => handleUpload(context)),
-            ui.AnxMenuItem(l10n.notesPageDetail, ui.AnxGlyph.info,
-                () => handleDetail(context)),
+            ui.AnxMenuItem(
+              l10n.bookBottomSheetReplaceFile,
+              ui.AnxGlyph.refresh,
+              () => handleReplace(context),
+            ),
+            ui.AnxMenuItem(
+              l10n.bookSyncStatusReleaseSpace,
+              ui.AnxGlyph.cloudUp,
+              () => handleUpload(context),
+            ),
+            ui.AnxMenuItem(
+              l10n.notesPageDetail,
+              ui.AnxGlyph.info,
+              () => handleDetail(context),
+            ),
           ],
         ),
       ],
@@ -384,11 +427,12 @@ class _DeleteBookActionState extends State<_DeleteBookAction> {
 }
 
 class _BookAction extends StatelessWidget {
-  const _BookAction(
-      {required this.label,
-      required this.glyph,
-      required this.onTap,
-      this.destructive = false});
+  const _BookAction({
+    required this.label,
+    required this.glyph,
+    required this.onTap,
+    this.destructive = false,
+  });
   final String label;
   final ui.AnxGlyph glyph;
   final VoidCallback onTap;
@@ -401,21 +445,23 @@ class _BookAction extends StatelessWidget {
         ? Theme.of(context).colorScheme.error
         : theme.text;
     return ui.AnxPress(
-        label: label,
-        onTap: onTap,
-        child: SizedBox(
-            width: 60,
-            height: 60,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                ui.AnxLineIcon(glyph, size: 21, color: color),
-                const SizedBox(height: 5),
-                FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(label,
-                        style: TextStyle(fontSize: 13, color: color))),
-              ],
-            )));
+      label: label,
+      onTap: onTap,
+      child: SizedBox(
+        width: 60,
+        height: 60,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ui.AnxLineIcon(glyph, size: 21, color: color),
+            const SizedBox(height: 5),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: TextStyle(fontSize: 13, color: color)),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

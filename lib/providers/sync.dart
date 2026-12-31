@@ -92,8 +92,7 @@ class Sync extends _$Sync {
       return false;
     }
 
-    if (Prefs().onlySyncWhenWifi &&
-        !(await plugins.isWifiConnected())) {
+    if (Prefs().onlySyncWhenWifi && !(await plugins.isWifiConnected())) {
       if (Prefs().syncCompletedToast) {
         AnxToast.show(L10n.of(navigatorKey.currentContext!).webdavOnlyWifi);
       }
@@ -128,7 +127,9 @@ class Sync extends _$Sync {
   // Keep the revision the user saw, even if another device writes while
   // the direction dialog is open.
   Future<({SyncDirection direction, RemoteFile? remote})?> _planDatabaseSync(
-      SyncClientBase client, SyncDirection requestedDirection) async {
+    SyncClientBase client,
+    SyncDirection requestedDirection,
+  ) async {
     String remoteDbFileName = 'database$currentDbVersion.db';
 
     // Check for version mismatch
@@ -144,8 +145,9 @@ class Sync extends _$Sync {
       if (file.name != null &&
           file.name!.startsWith('database') &&
           file.name!.endsWith('.db')) {
-        String versionStr =
-            file.name!.replaceAll('database', '').replaceAll('.db', '');
+        String versionStr = file.name!
+            .replaceAll('database', '')
+            .replaceAll('.db', '');
         int version = int.tryParse(versionStr) ?? 0;
         if (version > currentDbVersion) {
           await _showDatabaseVersionMismatchDialog(version);
@@ -178,8 +180,7 @@ class Sync extends _$Sync {
 
     if (requestedDirection == SyncDirection.both) {
       if (Prefs().lastUploadBookDate == null ||
-          Prefs()
-                  .lastUploadBookDate!
+          Prefs().lastUploadBookDate!
                   .difference(remoteDb.mTime!)
                   .inSeconds
                   .abs() >
@@ -198,7 +199,9 @@ class Sync extends _$Sync {
   }
 
   Future<SyncDirection?> _showSyncDirectionDialog(
-      io.File localDb, RemoteFile remoteDb) async {
+    io.File localDb,
+    RemoteFile remoteDb,
+  ) async {
     // Prevent multiple dialogs from showing simultaneously
     if (_isShowingDirectionDialog) {
       AnxLog.info('Sync direction dialog already showing, skipping');
@@ -219,9 +222,11 @@ class Sync extends _$Sync {
               Text(L10n.of(context).webdavSyncDirection),
               SizedBox(height: 10),
               Text(
-                  '${L10n.of(context).bookSyncStatusLocalUpdateTime} ${localDb.lastModifiedSync()}'),
+                '${L10n.of(context).bookSyncStatusLocalUpdateTime} ${localDb.lastModifiedSync()}',
+              ),
               Text(
-                  '${L10n.of(context).syncRemoteDataUpdateTime} ${remoteDb.mTime}'),
+                '${L10n.of(context).syncRemoteDataUpdateTime} ${remoteDb.mTime}',
+              ),
             ],
           ),
           actions: [
@@ -252,7 +257,8 @@ class Sync extends _$Sync {
       builder: (context) => ReaderDialog(
         title: Text(L10n.of(context).webdavSyncAborted),
         content: Text(
-            L10n.of(context).syncMismatchTip(currentDbVersion, remoteVersion)),
+          L10n.of(context).syncMismatchTip(currentDbVersion, remoteVersion),
+        ),
         actions: [
           ReaderDialogAction(
             primary: true,
@@ -363,23 +369,31 @@ class Sync extends _$Sync {
 
     List<RemoteFile> remoteBooks = await client.safeReadDir('/anx/data/file');
     remoteBooksName = List.generate(
-        remoteBooks.length, (index) => 'file/${remoteBooks[index].name!}');
+      remoteBooks.length,
+      (index) => 'file/${remoteBooks[index].name!}',
+    );
 
     List<RemoteFile> remoteCovers = await client.safeReadDir('/anx/data/cover');
     remoteCoversName = List.generate(
-        remoteCovers.length, (index) => 'cover/${remoteCovers[index].name!}');
+      remoteCovers.length,
+      (index) => 'cover/${remoteCovers[index].name!}',
+    );
 
     List<String> totalCurrentFiles = [...currentCover, ...currentBooks];
     List<String> totalRemoteFiles = [...remoteBooksName, ...remoteCoversName];
 
-    List<String> localBooks =
-        io.Directory(getBasePath('file')).listSync().map((e) {
-      return 'file/${basename(e.path)}';
-    }).toList();
-    List<String> localCovers =
-        io.Directory(getBasePath('cover')).listSync().map((e) {
-      return 'cover/${basename(e.path)}';
-    }).toList();
+    List<String> localBooks = io.Directory(getBasePath('file'))
+        .listSync()
+        .map((e) {
+          return 'file/${basename(e.path)}';
+        })
+        .toList();
+    List<String> localCovers = io.Directory(getBasePath('cover'))
+        .listSync()
+        .map((e) {
+          return 'cover/${basename(e.path)}';
+        })
+        .toList();
     List<String> totalLocalFiles = [...localBooks, ...localCovers];
 
     // Abort if totalCurrentFiles is empty
@@ -416,7 +430,8 @@ class Sync extends _$Sync {
     // Remove local files not in database
     for (var file in totalLocalFiles) {
       if (!totalCurrentFiles.contains(file)) {
-        await io.File(getBasePath(file)).delete();
+        final local = io.File(getBasePath(file));
+        if (await local.exists()) await local.delete();
       }
     }
     ref.read(syncStatusProvider.notifier).refresh();
@@ -528,13 +543,18 @@ class Sync extends _$Sync {
   }
 
   Future<RemoteFile> _uploadDatabase(
-      SyncClientBase client, String path, RemoteFile? expected) async {
+    SyncClientBase client,
+    String path,
+    RemoteFile? expected,
+  ) async {
     final snapshot = io.File(await DBHelper.prepareUploadSnapshot());
     try {
-      changeState(state.copyWith(
-        direction: SyncDirection.upload,
-        fileName: basename(path),
-      ));
+      changeState(
+        state.copyWith(
+          direction: SyncDirection.upload,
+          fileName: basename(path),
+        ),
+      );
       ref.read(syncStatusProvider.notifier).addUploading(path);
       try {
         return await client.uploadDatabase(
@@ -542,11 +562,9 @@ class Sync extends _$Sync {
           path,
           expected: expected,
           onProgress: (sent, total) {
-            changeState(state.copyWith(
-              isSyncing: true,
-              count: sent,
-              total: total,
-            ));
+            changeState(
+              state.copyWith(isSyncing: true, count: sent, total: total),
+            );
           },
         );
       } finally {
@@ -562,10 +580,12 @@ class Sync extends _$Sync {
     String remotePath, [
     bool replace = true,
   ]) async {
-    changeState(state.copyWith(
-      direction: SyncDirection.upload,
-      fileName: localPath.split('/').last,
-    ));
+    changeState(
+      state.copyWith(
+        direction: SyncDirection.upload,
+        fileName: localPath.split('/').last,
+      ),
+    );
 
     final client = _syncClient;
     if (client != null) {
@@ -575,11 +595,9 @@ class Sync extends _$Sync {
         remotePath,
         replace: replace,
         onProgress: (sent, total) {
-          changeState(state.copyWith(
-            isSyncing: true,
-            count: sent,
-            total: total,
-          ));
+          changeState(
+            state.copyWith(isSyncing: true, count: sent, total: total),
+          );
         },
       );
       ref.read(syncStatusProvider.notifier).removeUploading(remotePath);
@@ -589,10 +607,12 @@ class Sync extends _$Sync {
   }
 
   Future<void> downloadFile(String remotePath, String localPath) async {
-    changeState(state.copyWith(
-      direction: SyncDirection.download,
-      fileName: remotePath.split('/').last,
-    ));
+    changeState(
+      state.copyWith(
+        direction: SyncDirection.download,
+        fileName: remotePath.split('/').last,
+      ),
+    );
 
     final client = _syncClient;
     if (client != null) {
@@ -601,11 +621,9 @@ class Sync extends _$Sync {
         remotePath,
         localPath,
         onProgress: (received, total) {
-          changeState(state.copyWith(
-            isSyncing: true,
-            count: received,
-            total: total,
-          ));
+          changeState(
+            state.copyWith(isSyncing: true, count: received, total: total),
+          );
         },
       );
       ref.read(syncStatusProvider.notifier).removeDownloading(remotePath);
@@ -626,8 +644,9 @@ class Sync extends _$Sync {
     final syncStatus = await ref.read(syncStatusProvider.future);
 
     if (!syncStatus.remoteOnly.contains(book.id)) {
-      AnxToast.show(L10n.of(navigatorKey.currentContext!)
-          .bookSyncStatusBookNotFoundRemote);
+      AnxToast.show(
+        L10n.of(navigatorKey.currentContext!).bookSyncStatusBookNotFoundRemote,
+      );
       return;
     }
 
@@ -642,7 +661,8 @@ class Sync extends _$Sync {
     final syncStatus = await ref.read(syncStatusProvider.future);
 
     Future<void> deleteLocalBook() async {
-      await io.File(getBasePath(book.filePath)).delete();
+      final local = io.File(getBasePath(book.filePath));
+      if (await local.exists()) await local.delete();
     }
 
     Future<void> uploadBook() async {
@@ -652,7 +672,8 @@ class Sync extends _$Sync {
         await uploadFile(localPath, remotePath);
       } catch (e) {
         AnxToast.show(
-            L10n.of(navigatorKey.currentContext!).bookSyncStatusUploadFailed);
+          L10n.of(navigatorKey.currentContext!).bookSyncStatusUploadFailed,
+        );
         AnxLog.severe('Failed to upload book\n$e');
         rethrow;
       }
@@ -660,7 +681,8 @@ class Sync extends _$Sync {
 
     if (syncStatus.remoteOnly.contains(book.id)) {
       AnxToast.show(
-          L10n.of(navigatorKey.currentContext!).bookSyncStatusSpaceReleased);
+        L10n.of(navigatorKey.currentContext!).bookSyncStatusSpaceReleased,
+      );
       return;
     } else if (syncStatus.both.contains(book.id)) {
       await deleteLocalBook();
@@ -671,14 +693,16 @@ class Sync extends _$Sync {
         await deleteLocalBook();
       } catch (e) {
         AnxToast.show(
-            L10n.of(navigatorKey.currentContext!).bookSyncStatusUploadFailed);
+          L10n.of(navigatorKey.currentContext!).bookSyncStatusUploadFailed,
+        );
       }
     }
   }
 
   Future<void> downloadMultipleBooks(List<int> bookIds) async {
     AnxLog.info(
-        'WebDAV: Starting download for ${bookIds.length} remote books.');
+      'WebDAV: Starting download for ${bookIds.length} remote books.',
+    );
     int successCount = 0;
     int failCount = 0;
 
@@ -691,7 +715,8 @@ class Sync extends _$Sync {
       }
     } catch (e) {
       AnxLog.severe(
-          'WebDAV connection failed before batch download, ping failed\n${e.toString()}');
+        'WebDAV connection failed before batch download, ping failed\n${e.toString()}',
+      );
       return;
     }
 
@@ -707,22 +732,29 @@ class Sync extends _$Sync {
       }
     }
 
-    AnxLog.info(L10n.of(navigatorKey.currentContext!)
-        .webdavBatchDownloadFinishedReport(successCount, failCount));
-    AnxToast.show(L10n.of(navigatorKey.currentContext!)
-        .webdavBatchDownloadFinishedReport(successCount, failCount));
+    AnxLog.info(
+      L10n.of(navigatorKey.currentContext!)
+          .webdavBatchDownloadFinishedReport(successCount, failCount),
+    );
+    AnxToast.show(
+      L10n.of(navigatorKey.currentContext!)
+          .webdavBatchDownloadFinishedReport(successCount, failCount),
+    );
   }
 
   Future<void> _downloadBook(Book book) async {
     try {
-      AnxToast.show(L10n.of(navigatorKey.currentContext!)
-          .bookSyncStatusDownloadingBook(book.filePath));
+      AnxToast.show(
+        L10n.of(navigatorKey.currentContext!)
+            .bookSyncStatusDownloadingBook(book.filePath),
+      );
       final remotePath = 'anx/data/${book.filePath}';
       final localPath = getBasePath(book.filePath);
       await downloadFile(remotePath, localPath);
     } catch (e) {
       AnxToast.show(
-          L10n.of(navigatorKey.currentContext!).bookSyncStatusDownloadFailed);
+        L10n.of(navigatorKey.currentContext!).bookSyncStatusDownloadFailed,
+      );
       AnxLog.severe('Failed to download book\n$e');
       rethrow;
     }
