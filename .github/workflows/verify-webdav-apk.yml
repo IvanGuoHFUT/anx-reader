@@ -52,11 +52,11 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
       - name: Build APK (release AOT)
         env:
-          VERIFY_TAG: fix5
+          VERIFY_TAG: fix6
         run: flutter build apk --release --target-platform android-arm64
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: verify-combined-apk-fix5
+          name: verify-combined-apk-fix6
           path: build/app/outputs/flutter-apk/app-release.apk
           if-no-files-found: error
