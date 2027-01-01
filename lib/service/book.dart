@@ -201,15 +201,18 @@ void _showImportDialog(
 
   final supportedFiles = [...uniqueFiles, ...duplicateFiles];
   bool skipDuplicates = true;
+  // Keep dialog state outside the builder callback: the builder can run again
+  // on a rebuild (keyboard insets, theme, parent update), which would
+  // otherwise reset importing/finished and defeat the re-entry guard.
+  String currentHandlingFile = '';
+  List<String> errorFiles = [];
+  bool finished = false;
+  bool importing = false;
+  Map<String, String> errorMessages = {};
 
   showReaderDialog(
     context: context,
     builder: (BuildContext context) {
-      String currentHandlingFile = '';
-      List<String> errorFiles = [];
-      bool finished = false;
-      bool importing = false;
-      Map<String, String> errorMessages = {};
 
       return StatefulBuilder(
         builder: (context, setState) {
